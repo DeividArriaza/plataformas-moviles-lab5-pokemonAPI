@@ -8,12 +8,11 @@ import androidx.compose.runtime.remember
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.example.pokemno.data.api.RetrofitInstance
-import com.example.pokemno.data.repository.PokemonRepository
+import com.example.pokemno.data.remote.RetrofitClient
+import com.example.pokemno.data.repository.MainRepository
+import com.example.pokemno.ui.MainViewModel
 import com.example.pokemno.ui.detail.PokemonDetailScreen
-import com.example.pokemno.ui.detail.PokemonDetailViewModel
 import com.example.pokemno.ui.list.PokemonListScreen
-import com.example.pokemno.ui.list.PokemonListViewModel
 import com.example.pokemno.ui.theme.PokemnoTheme
 
 class MainActivity : ComponentActivity() {
@@ -23,25 +22,28 @@ class MainActivity : ComponentActivity() {
         // Reemplaza enableEdgeToEdge()
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        val repo = PokemonRepository(RetrofitInstance.api)
+        // Create dependencies manually (simple dependency injection)
+        val repository = MainRepository(RetrofitClient.apiService)
 
         setContent {
             PokemnoTheme {
                 val navController = rememberNavController()
+                val viewModel = remember { MainViewModel(repository) }
+                
                 NavHost(navController = navController, startDestination = "list") {
                     composable("list") {
-                        val vm = remember { PokemonListViewModel(repo) }
                         PokemonListScreen(
-                            onPokemonSelected = { name -> navController.navigate("detail/$name") },
-                            viewModel = vm
+                            onPokemonSelected = { name -> 
+                                navController.navigate("detail/$name")
+                            },
+                            viewModel = viewModel
                         )
                     }
                     composable("detail/{name}") { backStackEntry ->
                         val name = backStackEntry.arguments?.getString("name") ?: ""
-                        val vm = remember { PokemonDetailViewModel(repo) }
                         PokemonDetailScreen(
                             name = name,
-                            viewModel = vm,
+                            viewModel = viewModel,
                             onBack = { navController.popBackStack() }
                         )
                     }
