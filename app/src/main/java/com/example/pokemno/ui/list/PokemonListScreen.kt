@@ -26,12 +26,10 @@ private fun extractIdFromUrl(url: String): String {
 @Composable
 fun PokemonListScreen(
     onPokemonSelected: (String) -> Unit,
-    viewModel: PokemonListViewModel
+    viewModel: com.example.pokemno.ui.MainViewModel
 ) {
     // Usamos collectAsState() en vez de .value directo (más correcto en Compose)
-    val list by viewModel.uiState.collectAsState()
-    val loading by viewModel.loading.collectAsState()
-    val error by viewModel.error.collectAsState()
+    val uiState by viewModel.pokemonListState.collectAsState(initial = com.example.pokemno.ui.UiState.Loading)
 
     Scaffold(
         topBar = {
@@ -46,8 +44,8 @@ fun PokemonListScreen(
                 .padding(innerPadding)
                 .padding(8.dp)
         ) {
-            when {
-                loading -> {
+            when (val state = uiState) {
+                is com.example.pokemno.ui.UiState.Loading -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
@@ -56,21 +54,31 @@ fun PokemonListScreen(
                     }
                 }
 
-                error != null -> {
+                is com.example.pokemno.ui.UiState.Error -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            "Error: $error",
-                            color = MaterialTheme.colorScheme.error
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                "Error: ${state.message}",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Button(onClick = { viewModel.loadPokemonList() }) {
+                                Text("Reintentar")
+                            }
+                        }
                     }
                 }
 
-                else -> {
+                is com.example.pokemno.ui.UiState.Success -> {
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
-                        items(list) { p: PokemonResult ->
+                        items(state.pokemonList) { p: PokemonResult ->
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()

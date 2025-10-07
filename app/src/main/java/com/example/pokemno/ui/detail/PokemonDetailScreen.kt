@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,28 +18,15 @@ import coil.compose.AsyncImage
 @Composable
 fun PokemonDetailScreen(
     name: String,
-    viewModel: PokemonDetailViewModel,
+    viewModel: com.example.pokemno.ui.MainViewModel,
     onBack: () -> Unit
 ) {
     // Lanza la carga del Pokémon cuando cambia el nombre
     LaunchedEffect(name) {
-        // método asumido existente en tu ViewModel
-        viewModel.loadPokemon(name)
+        viewModel.loadPokemonDetail(name)
     }
 
-    // Intentamos leer el estado de distintas formas (compatibilidad según tu VM)
-    // Si tu VM usa `mutableStateOf(pokemon)`, accede con `.value`. Si usas StateFlow, reemplaza por collectAsState.
-    val pokemonState = remember { mutableStateOf(viewModel.pokemon.value) }
-    // Si tu ViewModel actualiza `pokemon.value`, esto se mantendrá consistente en la UI.
-    // alternativa: si tu VM tiene StateFlow: val pokemonState by viewModel.pokemon.collectAsState()
-
-    // Try to read from viewModel directly to avoid mismatch; fallback to pokemonState.value
-    val pokemon = try {
-        // prefer direct field if mutableStateOf
-        viewModel.pokemon.value
-    } catch (e: Exception) {
-        pokemonState.value
-    }
+    val detailState by viewModel.pokemonDetailState.collectAsState(initial = com.example.pokemno.ui.DetailUiState.Loading)
 
     Scaffold(
         topBar = {
@@ -60,70 +46,99 @@ fun PokemonDetailScreen(
                 .padding(innerPadding)
                 .padding(16.dp)
         ) {
-            pokemon?.let { p ->
-                Column(modifier = Modifier.fillMaxSize()) {
-                    // Row 1: Front | Back
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
+            when (val state = detailState) {
+                is com.example.pokemno.ui.DetailUiState.Loading -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Front", style = MaterialTheme.typography.labelLarge)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            AsyncImage(
-                                model = p.sprites.front_default,
-                                contentDescription = "Front",
-                                modifier = Modifier.size(100.dp)
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Back", style = MaterialTheme.typography.labelLarge)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            AsyncImage(
-                                model = p.sprites.back_default,
-                                contentDescription = "Back",
-                                modifier = Modifier.size(100.dp)
-                            )
-                        }
+                        Text("Cargando detalle...", style = MaterialTheme.typography.bodyLarge)
                     }
+                }
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Row 2: Front Shiny | Back Shiny
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
+                is com.example.pokemno.ui.DetailUiState.Error -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Front Shiny", style = MaterialTheme.typography.labelLarge)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            AsyncImage(
-                                model = p.sprites.front_shiny,
-                                contentDescription = "Front Shiny",
-                                modifier = Modifier.size(100.dp)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                "Error: ${state.message}",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyLarge
                             )
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Back Shiny", style = MaterialTheme.typography.labelLarge)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            AsyncImage(
-                                model = p.sprites.back_shiny,
-                                contentDescription = "Back Shiny",
-                                modifier = Modifier.size(100.dp)
-                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Button(onClick = { viewModel.loadPokemonDetail(name) }) {
+                                Text("Reintentar")
+                            }
                         }
                     }
                 }
-            } ?: run {
-                // placeholder / loading
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Cargando detalle...", style = MaterialTheme.typography.bodyLarge)
+
+                is com.example.pokemno.ui.DetailUiState.Success -> {
+                    val p = state.pokemon
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        // Row 1: Front | Back
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("Front", style = MaterialTheme.typography.labelLarge)
+                                Spacer(modifier = Modifier.height(8.dp))
+                                AsyncImage(
+                                    model = p.sprites.front_default,
+                                    contentDescription = "Front",
+                                    modifier = Modifier.size(100.dp)
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("Back", style = MaterialTheme.typography.labelLarge)
+                                Spacer(modifier = Modifier.height(8.dp))
+                                AsyncImage(
+                                    model = p.sprites.back_default,
+                                    contentDescription = "Back",
+                                    modifier = Modifier.size(100.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Row 2: Front Shiny | Back Shiny
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("Front Shiny", style = MaterialTheme.typography.labelLarge)
+                                Spacer(modifier = Modifier.height(8.dp))
+                                AsyncImage(
+                                    model = p.sprites.front_shiny,
+                                    contentDescription = "Front Shiny",
+                                    modifier = Modifier.size(100.dp)
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("Back Shiny", style = MaterialTheme.typography.labelLarge)
+                                Spacer(modifier = Modifier.height(8.dp))
+                                AsyncImage(
+                                    model = p.sprites.back_shiny,
+                                    contentDescription = "Back Shiny",
+                                    modifier = Modifier.size(100.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
